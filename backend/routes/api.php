@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\ReadingNoteController;
 
 /*
 |--------------------------------------------------------------------------
@@ -22,4 +23,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Resource CRUD Books
     Route::apiResource('books', BookController::class);
+
+    // Feature: Reading Notes per Book
+    Route::get('/books/{book}/notes', [ReadingNoteController::class, 'index']);
+    Route::post('/books/{book}/notes', [ReadingNoteController::class, 'store']);
+    Route::delete('/books/{book}/notes/{note}', [ReadingNoteController::class, 'destroy']);
 });
