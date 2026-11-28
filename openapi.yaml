@@ -1,0 +1,301 @@
+openapi: 3.0.3
+info:
+  title: MyBook Catalog - Reading Notes API
+  version: 1.0.0
+  description: Kontrak API fitur Catatan Progres Baca (Reading Notes) pada aplikasi MyBook Catalog.
+servers:
+  - url: http://localhost:8000/api
+    description: Local / Docker Compose Backend Server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /books/{book}/notes:
+    get:
+      summary: Ambil daftar catatan baca milik pengguna pada satu buku
+      tags:
+        - Reading Notes
+      parameters:
+        - name: book
+          in: path
+          required: true
+          description: ID buku pada tabel books
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Daftar catatan baca berhasil diambil (terurut menaik berdasarkan page_number)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadingNoteListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/BookNotFound"
+    post:
+      summary: Tambahkan catatan baca baru pada satu buku
+      tags:
+        - Reading Notes
+      parameters:
+        - name: book
+          in: path
+          required: true
+          description: ID buku pada tabel books
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReadingNoteRequest"
+            examples:
+              lengkap:
+                summary: Payload dengan catatan opsional
+                value:
+                  chapter_label: "Bab 4: Pelarian"
+                  page_number: 82
+                  note: "Tokoh utama mulai menyusun rencana baru."
+              tanpa_catatan:
+                summary: Payload tanpa teks note (nullable)
+                value:
+                  chapter_label: "Chapter 12"
+                  page_number: 45
+                  note: null
+      responses:
+        "201":
+          description: Catatan baca berhasil ditambahkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadingNoteResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/BookNotFound"
+        "422":
+          description: Validasi gagal, buku berstatus unread, kuota 3 catatan tercapai, atau halaman duplikat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorResponse"
+              examples:
+                unread_book:
+                  summary: Buku berstatus unread ditolak
+                  value:
+                    status: error
+                    message: Catatan baca hanya dapat ditambahkan untuk buku berstatus reading atau completed.
+                    errors:
+                      book_status:
+                        - Catatan baca hanya dapat ditambahkan untuk buku berstatus reading atau completed.
+                max_limit_reached:
+                  summary: Permintaan ke-4 ditolak karena batas 3 catatan tercapai
+                  value:
+                    status: error
+                    message: Maksimal 3 catatan baca per buku telah tercapai.
+                    errors:
+                      limit:
+                        - Maksimal 3 catatan baca per buku telah tercapai.
+                duplicate_page:
+                  summary: Nomor halaman sudah dicatat pada buku ini
+                  value:
+                    status: error
+                    message: Halaman ini sudah memiliki catatan baca pada buku tersebut.
+                    errors:
+                      page_number:
+                        - Halaman ini sudah memiliki catatan baca pada buku tersebut.
+
+  /books/{book}/notes/{note}:
+    delete:
+      summary: Hapus satu catatan baca milik pengguna
+      tags:
+        - Reading Notes
+      parameters:
+        - name: book
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: note
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Catatan baca berhasil dihapus
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteReadingNoteResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: Tidak memiliki izin menghapus catatan milik pengguna lain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Anda tidak memiliki izin untuk menghapus catatan ini.
+        "404":
+          description: Buku atau catatan baca pada buku tersebut tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+
+  responses:
+    Unauthenticated:
+      description: Token Sanctum tidak ada atau tidak valid
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+                example: Unauthenticated.
+    BookNotFound:
+      description: Data buku tidak ditemukan
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            status: error
+            message: Data buku tidak ditemukan.
+
+  schemas:
+    ReadingNote:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        book_id:
+          type: integer
+          example: 2
+        user_id:
+          type: integer
+          example: 1
+        chapter_label:
+          type: string
+          maxLength: 50
+          example: "Bab 4: Pelarian"
+        page_number:
+          type: integer
+          minimum: 1
+          example: 82
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+          example: "Tokoh utama mulai menyusun rencana baru."
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateReadingNoteRequest:
+      type: object
+      required:
+        - chapter_label
+        - page_number
+      properties:
+        chapter_label:
+          type: string
+          minLength: 1
+          maxLength: 50
+        page_number:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+
+    ReadingNoteListResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+          example: Daftar catatan baca berhasil diambil.
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReadingNote"
+        meta:
+          type: object
+          properties:
+            count:
+              type: integer
+              example: 2
+            max_notes:
+              type: integer
+              example: 3
+
+    ReadingNoteResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+          example: Catatan baca berhasil ditambahkan.
+        data:
+          $ref: "#/components/schemas/ReadingNote"
+
+    DeleteReadingNoteResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        message:
+          type: string
+          example: Catatan baca berhasil dihapus.
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+
+    ValidationErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
