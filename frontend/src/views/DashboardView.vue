@@ -68,7 +68,7 @@
                 <th style="width: 130px; text-align: center;">Tipe</th>
                 <th style="width: 100px; text-align: center;">Tahun</th>
                 <th style="width: 180px; min-width: 160px; text-align: center;">Status Baca</th>
-                <th style="width: 150px; text-align: center;">Aksi</th>
+                <th style="min-width: 220px; text-align: center;">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -88,6 +88,9 @@
                   </span>
                 </td>
                 <td class="action-cell" style="white-space: nowrap;">
+                  <button @click="openNotesModal(book)" class="btn-action btn-notes" title="Catatan Baca">
+                    Catatan
+                  </button>
                   <button @click="openEditModal(book)" class="btn-action btn-edit" title="Edit">
                     Ubah
                   </button>
@@ -203,6 +206,105 @@
         </div>
       </div>
     </div>
+    <!-- Modal Catatan Progres Baca -->
+    <div v-if="showNotesModal" class="modal-backdrop" @click.self="closeNotesModal">
+      <div class="modal-dialog modal-notes-dialog">
+        <div class="modal-header">
+          <div>
+            <h3 class="modal-title">Catatan Progres Baca</h3>
+            <p class="notes-book-meta" v-if="selectedBookForNotes">
+              {{ selectedBookForNotes.title }} ·
+              <span :class="['badge', 'badge-status', 'status-' + selectedBookForNotes.status]">
+                {{ formatStatus(selectedBookForNotes.status) }}
+              </span>
+              · <strong>{{ readingNotes.length }} / 3 catatan</strong>
+            </p>
+          </div>
+          <button @click="closeNotesModal" class="modal-close">&times;</button>
+        </div>
+
+        <div v-if="notesError" class="modal-error">
+          {{ notesError }}
+        </div>
+
+        <div v-if="loadingNotes" class="notes-empty">
+          Memuat catatan baca...
+        </div>
+
+        <div v-else-if="readingNotes.length === 0" class="notes-empty">
+          Belum ada catatan progres baca untuk buku ini.
+        </div>
+
+        <ul v-else class="notes-list">
+          <li v-for="item in readingNotes" :key="item.id" class="note-item">
+            <div class="note-item-content">
+              <div class="note-item-header">
+                <span class="note-page-badge">Hal. {{ item.page_number }}</span>
+                <strong class="note-chapter">{{ item.chapter_label }}</strong>
+              </div>
+              <p v-if="item.note" class="note-text">{{ item.note }}</p>
+            </div>
+            <button
+              type="button"
+              @click="deleteReadingNote(item.id)"
+              :disabled="deletingNoteId === item.id"
+              class="btn-action btn-delete"
+            >
+              {{ deletingNoteId === item.id ? '...' : 'Hapus' }}
+            </button>
+          </li>
+        </ul>
+
+        <form @submit.prevent="addReadingNote" class="modal-form notes-form">
+          <div class="form-row">
+            <div class="form-group flex-1">
+              <label for="note-chapter">Bab / Bagian *</label>
+              <input
+                id="note-chapter"
+                v-model="noteForm.chapter_label"
+                type="text"
+                maxlength="50"
+                required
+                class="form-control"
+                placeholder="Contoh: Bab 3"
+              />
+            </div>
+
+            <div class="form-group" style="width: 140px;">
+              <label for="note-page">Halaman *</label>
+              <input
+                id="note-page"
+                v-model.number="noteForm.page_number"
+                type="number"
+                min="1"
+                required
+                class="form-control"
+                placeholder="45"
+              />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="note-text">Catatan Singkat (Opsional)</label>
+            <textarea
+              id="note-text"
+              v-model="noteForm.note"
+              rows="2"
+              maxlength="500"
+              class="form-control"
+              placeholder="Ringkasan progres bacaan..."
+            ></textarea>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" @click="closeNotesModal" class="btn-secondary">Tutup</button>
+            <button type="submit" :disabled="savingNote" class="btn-primary">
+              {{ savingNote ? 'Menyimpan...' : 'Simpan Catatan' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -226,6 +328,21 @@ const toastType = ref('success');
 const showDeleteModal = ref(false);
 const bookToDelete = ref(null);
 const deleting = ref(false);
+
+// State Modal Catatan Baca
+const showNotesModal = ref(false);
+const selectedBookForNotes = ref(null);
+const readingNotes = ref([]);
+const loadingNotes = ref(false);
+const savingNote = ref(false);
+const deletingNoteId = ref(null);
+const notesError = ref('');
+
+const noteForm = reactive({
+  chapter_label: '',
+  page_number: 1,
+  note: '',
+});
 
 const currentUser = ref(
   JSON.parse(localStorage.getItem('mybook_user') || '{"name": "Pengguna MyBook"}')
@@ -353,6 +470,76 @@ const confirmDelete = async () => {
     deleting.value = false;
   }
 };
+
+const fetchReadingNotes = async (bookId) => {
+  loadingNotes.value = true;
+  notesError.value = '';
+  try {
+    const res = await apiClient.get(`/books/${bookId}/notes`);
+    readingNotes.value = res.data.data;
+  } catch (error) {
+    notesError.value = error.response?.data?.message || 'Gagal memuat catatan baca.';
+  } finally {
+    loadingNotes.value = false;
+  }
+};
+
+const openNotesModal = async (book) => {
+  selectedBookForNotes.value = book;
+  noteForm.chapter_label = '';
+  noteForm.page_number = 1;
+  noteForm.note = '';
+  notesError.value = '';
+  readingNotes.value = [];
+  showNotesModal.value = true;
+  await fetchReadingNotes(book.id);
+};
+
+const closeNotesModal = () => {
+  showNotesModal.value = false;
+  selectedBookForNotes.value = null;
+  notesError.value = '';
+};
+
+const addReadingNote = async () => {
+  if (!selectedBookForNotes.value) return;
+  savingNote.value = true;
+  notesError.value = '';
+
+  try {
+    await apiClient.post(`/books/${selectedBookForNotes.value.id}/notes`, {
+      chapter_label: noteForm.chapter_label,
+      page_number: noteForm.page_number,
+      note: noteForm.note.trim() ? noteForm.note : null,
+    });
+    noteForm.chapter_label = '';
+    noteForm.page_number = 1;
+    noteForm.note = '';
+    showToast('Catatan baca berhasil ditambahkan!');
+    await fetchReadingNotes(selectedBookForNotes.value.id);
+  } catch (error) {
+    notesError.value = error.response?.data?.message || 'Gagal menambahkan catatan baca.';
+  } finally {
+    savingNote.value = false;
+  }
+};
+
+const deleteReadingNote = async (noteId) => {
+  if (!selectedBookForNotes.value) return;
+  deletingNoteId.value = noteId;
+  notesError.value = '';
+
+  try {
+    await apiClient.delete(`/books/${selectedBookForNotes.value.id}/notes/${noteId}`);
+    showToast('Catatan baca berhasil dihapus.');
+    await fetchReadingNotes(selectedBookForNotes.value.id);
+  } catch (error) {
+    notesError.value = error.response?.data?.message || 'Gagal menghapus catatan baca.';
+  } finally {
+    deletingNoteId.value = null;
+  }
+};
+
 
 const handleLogout = async () => {
   try {
@@ -842,6 +1029,94 @@ onMounted(() => {
 .btn-danger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn-notes {
+  background-color: #ccfbf1;
+  color: #0f766e;
+}
+
+.modal-notes-dialog {
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.notes-book-meta {
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.notes-empty {
+  padding: 1rem;
+  background-color: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  color: #64748b;
+  font-size: 0.875rem;
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+.notes-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.note-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.note-item-content {
+  flex: 1;
+}
+
+.note-item-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.note-page-badge {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.note-chapter {
+  font-size: 0.9rem;
+  color: #0f172a;
+}
+
+.note-text {
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.notes-form {
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
 }
 
 /* Responsif Mobile & Tablet */
