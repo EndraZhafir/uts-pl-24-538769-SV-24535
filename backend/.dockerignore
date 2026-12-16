@@ -7,9 +7,12 @@ storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
+database/*.sqlite
 tests
+phpunit.xml
+.phpunit.result.cache
 .env
 .env.*
-.phpunit.result.cache
+*.md
 Dockerfile
 .dockerignore
