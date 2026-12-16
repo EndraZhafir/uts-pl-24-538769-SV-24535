@@ -2,7 +2,14 @@
 .github
 node_modules
 dist
+coverage
+tests
+**/*.test.js
+**/*.test.ts
+**/*.spec.js
+**/*.spec.ts
 .env
 .env.*
+*.md
 Dockerfile
 .dockerignore

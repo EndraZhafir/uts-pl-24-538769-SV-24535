@@ -42,12 +42,6 @@
         </button>
       </form>
 
-      <!-- Informasi Akun Default untuk Penguji / Dosen -->
-      <div class="demo-info">
-        <p class="demo-title">Kredensial Default:</p>
-        <p>Email: <code>admin@mybook.test</code></p>
-        <p>Password: <code>password123</code></p>
-      </div>
     </div>
   </div>
 </template>
@@ -58,8 +52,8 @@ import { useRouter } from 'vue-router';
 import apiClient from '../services/api';
 
 const router = useRouter();
-const email = ref('admin@mybook.test');
-const password = ref('password123');
+const email = ref('');
+const password = ref('');
 const loading = ref(false);
 const errorMessage = ref('');
 
