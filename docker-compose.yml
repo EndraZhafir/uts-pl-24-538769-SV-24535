@@ -34,7 +34,7 @@ services:
       APP_ENV: production
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY}
-      APP_URL: http://localhost:8000
+      APP_URL: http://localhost
       LOG_CHANNEL: stdout
       LOG_LEVEL: debug
       DB_CONNECTION: mysql
@@ -43,8 +43,6 @@ services:
       DB_DATABASE: ${DB_DATABASE}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
-    ports:
-      - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -69,7 +67,7 @@ services:
     container_name: uts_mybook_frontend
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "80:8080"
     depends_on:
       - backend
     networks:
@@ -92,8 +90,6 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./alerts.yml:/etc/prometheus/alerts.yml:ro
       - prom_data:/prometheus
-    ports:
-      - "9090:9090"
     depends_on:
       - backend
       - cadvisor
@@ -118,7 +114,7 @@ services:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - prometheus
     networks:
