@@ -1,12 +1,13 @@
 # Environment files
 .env
-.env.backup
-.env.production
-.env.local
+.env.*
+!.env.example
 frontend/.env
-frontend/.env.local
+frontend/.env.*
+!frontend/.env.example
 backend/.env
 backend/.env.*
+!backend/.env.example
 
 # Dependencies & Build artifacts
 backend/vendor/
@@ -15,10 +16,16 @@ backend/storage/logs/*.log
 backend/storage/framework/cache/*
 backend/storage/framework/sessions/*
 backend/storage/framework/views/*
+backend/database/*.sqlite
 backend/.phpunit.result.cache
 
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
+
+# Security scan & temporary reports
+trivy-results*
+*.sarif
 
 # System & IDE files
 .DS_Store
