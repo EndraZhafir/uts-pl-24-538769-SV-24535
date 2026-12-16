@@ -13,7 +13,8 @@ RUN npm run build
 
 FROM nginx:1.27.4-alpine
 
-RUN rm -rf /etc/nginx/conf.d/default.conf \
+RUN apk update && apk upgrade --no-cache \
+    && rm -rf /etc/nginx/conf.d/default.conf \
     && sed -i 's|/run/nginx.pid|/tmp/nginx.pid|g' /etc/nginx/nginx.conf \
     && sed -i '/^user /d' /etc/nginx/nginx.conf \
     && chown -R nginx:nginx /var/cache/nginx /var/log/nginx /etc/nginx/conf.d

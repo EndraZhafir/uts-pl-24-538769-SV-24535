@@ -6,7 +6,8 @@ ENV SERVER_NAME=":8000" \
 
 WORKDIR /app
 
-RUN apk add --no-cache curl \
+RUN apk update && apk upgrade --no-cache \
+    && apk add --no-cache curl \
     && install-php-extensions \
         pdo_mysql \
         pcntl \

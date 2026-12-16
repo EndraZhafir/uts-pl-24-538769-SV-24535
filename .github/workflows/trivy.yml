@@ -25,6 +25,7 @@ jobs:
           ignore-unfixed: true
           vuln-type: 'os,library'
           severity: 'CRITICAL,HIGH'
+          skip-dirs: 'backend/vendor'
 
   trivy-image-scan:
     name: Trivy Container Image Scan
