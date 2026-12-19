@@ -11,7 +11,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27.4-alpine
+FROM nginx:1.30.9-alpine
 
 RUN apk update && apk upgrade --no-cache \
     && rm -rf /etc/nginx/conf.d/default.conf \
